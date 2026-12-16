@@ -133,11 +133,17 @@ function start(sock, cfg) {
       return res.status(401).end();
     }
 
+    // TEMP DIAGNOSTIC (waha-migration): WAHA's docs don't document the
+    // exact field names for a GROUP message's sender (payload.participant?
+    // payload.author?) or push name, so log the full envelope once to
+    // capture a real example before writing the real dispatch logic below.
+    // Remove this block once that's confirmed and real dispatch is in.
+    console.log(`[waha-webhook] Received event: ${req.body.event} (session: ${req.body.session})`);
+    console.log(`[waha-webhook:diag] Full payload: ${JSON.stringify(req.body)}`);
+
     // TODO(waha-migration): dispatch req.body.event ('message',
     // 'group.v2.participants', ...) to the same feature handlers Baileys'
-    // in-process listeners call today. This is a stub for now, just to
-    // validate delivery end-to-end while the rest of the migration proceeds.
-    console.log(`[waha-webhook] Received event: ${req.body.event} (session: ${req.body.session})`);
+    // in-process listeners call today.
     res.status(200).end();
   });
 
