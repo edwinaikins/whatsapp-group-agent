@@ -95,7 +95,10 @@ if (!membersColumns.includes('phone')) {
 // one place a real number can sometimes still be recovered for @lid
 // participants). Returns null rather than guessing.
 function phoneFromJid(jid) {
-  if (jid && jid.endsWith('@s.whatsapp.net')) return jid.split('@')[0];
+  // WAHA/whatsmeow JIDs sometimes carry a ":<deviceId>" suffix even for
+  // other people's JIDs (e.g. "233546867491:57@s.whatsapp.net") -- strip
+  // it so callers get a clean dialable number, not "<number>:<device>".
+  if (jid && jid.endsWith('@s.whatsapp.net')) return jid.split('@')[0].split(':')[0];
   return null;
 }
 

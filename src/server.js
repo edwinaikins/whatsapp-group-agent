@@ -34,6 +34,7 @@ const {
 const titleRotator = require('./features/titleRotator');
 const dailyActivity = require('./features/dailyActivity');
 const idleReport = require('./features/idleReport');
+const webhookHandlers = require('./webhookHandlers');
 
 const BIRTHDAY_TEMPLATE_KV_KEY = 'birthday_message_template';
 const IDLE_MESSAGE_KV_KEY = 'idle_nudge_message_template';
@@ -97,6 +98,11 @@ const storage = multer.diskStorage({
 const upload = multer({ storage, limits: { fileSize: 15 * 1024 * 1024 } });
 
 function start(sock, cfg) {
+  // Keeps the local contacts cache fresh from WAHA's own resolved-
+  // contacts list -- see webhookHandlers.js for why this has to be a
+  // poll rather than a webhook (WAHA has no contact-update event).
+  webhookHandlers.startContactSyncPoll(sock);
+
   const app = express();
   app.use(express.json({
     verify: (req, res, buf) => {
@@ -133,17 +139,11 @@ function start(sock, cfg) {
       return res.status(401).end();
     }
 
-    // TEMP DIAGNOSTIC (waha-migration): WAHA's docs don't document the
-    // exact field names for a GROUP message's sender (payload.participant?
-    // payload.author?) or push name, so log the full envelope once to
-    // capture a real example before writing the real dispatch logic below.
-    // Remove this block once that's confirmed and real dispatch is in.
-    console.log(`[waha-webhook] Received event: ${req.body.event} (session: ${req.body.session})`);
-    console.log(`[waha-webhook:diag] Full payload: ${JSON.stringify(req.body)}`);
-
-    // TODO(waha-migration): dispatch req.body.event ('message',
-    // 'group.v2.participants', ...) to the same feature handlers Baileys'
-    // in-process listeners call today.
+    try {
+      webhookHandlers.dispatch(req.body.event, req.body.payload);
+    } catch (err) {
+      console.error(`[waha-webhook] Error handling ${req.body.event} event:`, err.message);
+    }
     res.status(200).end();
   });
 
