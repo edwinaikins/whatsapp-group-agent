@@ -26,7 +26,7 @@ function applySchedule(cronExpr) {
 // Contact type (which adds a real phoneNumber field) is actually
 // populating it now. Flip back to false (or delete this block and the
 // two log lines below) once that's confirmed.
-const DIAG_LOG_MEMBERSHIP = true;
+const DIAG_LOG_MEMBERSHIP = false;
 
 async function refreshMembership(sock, groupJid, botPhoneNumber) {
   const metadata = await sock.groupMetadata(groupJid);
