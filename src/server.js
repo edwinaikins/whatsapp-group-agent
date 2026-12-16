@@ -98,7 +98,48 @@ const upload = multer({ storage, limits: { fileSize: 15 * 1024 * 1024 } });
 
 function start(sock, cfg) {
   const app = express();
-  app.use(express.json());
+  app.use(express.json({
+    verify: (req, res, buf) => {
+      req.rawBody = buf;
+    },
+  }));
+
+  // ---- WAHA inbound webhook ----
+  // Registered before basicAuth below: WAHA calls this directly (no browser
+  // session), so it's authenticated via HMAC signature instead of basic auth.
+  // See https://waha.devlike.pro/docs/how-to/events for the webhook envelope.
+  app.post('/webhooks/waha', (req, res) => {
+    const secret = process.env.WAHA_WEBHOOK_HMAC_SECRET;
+    if (!secret) {
+      console.error('[waha-webhook] WAHA_WEBHOOK_HMAC_SECRET is not set; rejecting webhook.');
+      return res.status(500).end();
+    }
+    const signature = req.headers['x-webhook-hmac'];
+    if (!signature || !req.rawBody) {
+      console.warn('[waha-webhook] Rejected webhook with missing signature or body.');
+      return res.status(401).end();
+    }
+    const expected = crypto.createHmac('sha512', secret).update(req.rawBody).digest('hex');
+    let valid = false;
+    try {
+      const sigBuf = Buffer.from(signature, 'hex');
+      const expectedBuf = Buffer.from(expected, 'hex');
+      valid = sigBuf.length === expectedBuf.length && crypto.timingSafeEqual(sigBuf, expectedBuf);
+    } catch (err) {
+      valid = false;
+    }
+    if (!valid) {
+      console.warn('[waha-webhook] Rejected webhook with invalid HMAC signature.');
+      return res.status(401).end();
+    }
+
+    // TODO(waha-migration): dispatch req.body.event ('message',
+    // 'group.v2.participants', ...) to the same feature handlers Baileys'
+    // in-process listeners call today. This is a stub for now, just to
+    // validate delivery end-to-end while the rest of the migration proceeds.
+    console.log(`[waha-webhook] Received event: ${req.body.event} (session: ${req.body.session})`);
+    res.status(200).end();
+  });
 
   const adminUser = process.env.ADMIN_USER || 'admin';
   const adminPassword = process.env.ADMIN_PASSWORD;
